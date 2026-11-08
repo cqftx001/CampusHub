@@ -1,5 +1,6 @@
 package com.campushub.marketplace.service.impl;
 
+import com.campushub.marketplace.cache.ListingDetailCache;
 import com.campushub.marketplace.domain.*;
 import com.campushub.marketplace.dto.ChangeListingStatusRequest;
 import com.campushub.marketplace.dto.ListingSearchCriteria;
@@ -14,6 +15,7 @@ import com.campushub.marketplace.service.ResolvedCatalogSelection;
 import com.campushub.marketplace.vo.ListingPageView;
 import com.campushub.marketplace.vo.ListingView;
 import org.junit.jupiter.api.BeforeEach;
+import org.springframework.context.ApplicationEventPublisher;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
@@ -45,6 +47,12 @@ class ListingServiceImplTest {
     @Mock
     private CatalogSelectionResolver catalogSelectionResolver;
 
+    @Mock
+    private ListingDetailCache detailCache;
+
+    @Mock
+    private ApplicationEventPublisher events;
+
     private ListingServiceImpl listingService;
 
     @BeforeEach
@@ -52,7 +60,9 @@ class ListingServiceImplTest {
         listingService = new ListingServiceImpl(
                 listingRepository,
                 catalogSelectionResolver,
-                new ListingMapper()
+                new ListingMapper(),
+                detailCache,
+                events
         );
     }
 

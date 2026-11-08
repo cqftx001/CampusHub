@@ -271,6 +271,20 @@ public class Listing extends BaseEntity {
         return true;
     }
 
+    public void reserveForOrder(UUID buyerAccountId){
+        Objects.requireNonNull(buyerAccountId, "Buyer account ID cannot be null");
+
+        if(sellerAccountId.equals(buyerAccountId)){
+            throw new MarketplaceException(MarketplaceErrorCode.SELF_RESERVATION);
+        }
+
+        if(status != ListingStatus.ACTIVE){
+            throw new MarketplaceException(MarketplaceErrorCode.LISTING_NOT_RESERVABLE);
+        }
+
+        status = ListingStatus.RESERVED;
+    }
+
     public UUID getSellerAccountId() {
         return sellerAccountId;
     }
@@ -398,15 +412,10 @@ public class Listing extends BaseEntity {
     }
 
     private static BigDecimal requirePrice(BigDecimal value) {
-        Objects.requireNonNull(
-                value,
-                "Price cannot be null"
-        );
+        Objects.requireNonNull(value, "Price cannot be null");
 
         if (value.signum() <= 0) {
-            throw new IllegalArgumentException(
-                    "Price must be greater than zero"
-            );
+            throw new IllegalArgumentException("Price must be greater than zero");
         }
 
         try {
@@ -414,17 +423,12 @@ public class Listing extends BaseEntity {
                     value.setScale(2, RoundingMode.UNNECESSARY);
 
             if (normalized.precision() > 12) {
-                throw new IllegalArgumentException(
-                        "Price exceeds supported precision"
-                );
+                throw new IllegalArgumentException("Price exceeds supported precision");
             }
 
             return normalized;
         } catch (ArithmeticException exception) {
-            throw new IllegalArgumentException(
-                    "Price supports at most two decimal places",
-                    exception
-            );
+            throw new IllegalArgumentException("Price supports at most two decimal places", exception);
         }
     }
 

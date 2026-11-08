@@ -81,7 +81,20 @@ public enum MarketplaceErrorCode implements ErrorCode {
             "MARKETPLACE_1014",
             "Image storage is temporarily unavailable",
             HttpStatus.SERVICE_UNAVAILABLE
-    )
+    ),
+
+    LISTING_NOT_RESERVABLE(
+            "MARKETPLACE_1015",
+            "Listing is no longer available for reservation",
+            HttpStatus.CONFLICT
+    ),
+
+    SELF_RESERVATION(
+            "MARKETPLACE_1016",
+            "You cannot reserve your own listing",
+            HttpStatus.FORBIDDEN
+    ),
+
 
     ;
 

@@ -87,13 +87,8 @@ public class LoginAttemptLimiter {
 
         arguments[0] = Long.toString(properties.window().toMillis());
 
-        for (int index = 0;
-             index < limitKeys.limits().size();
-             index++) {
-            arguments[index + 1] =
-                    Integer.toString(
-                            limitKeys.limits().get(index)
-                    );
+        for (int index = 0; index < limitKeys.limits().size(); index++) {
+            arguments[index + 1] = Integer.toString(limitKeys.limits().get(index));
         }
 
         try {

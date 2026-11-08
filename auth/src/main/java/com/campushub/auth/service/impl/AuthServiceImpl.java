@@ -245,11 +245,11 @@ public class AuthServiceImpl implements AuthService {
 
         String tokenHash = refreshTokenIssuer.hash(request.refreshToken());
 
-        //先锁定session 避免deadlock
+        // 先锁定session 避免deadlock
         UUID sessionId = refreshTokenRepository
                 .findSessionIdByTokenHash(tokenHash)
                 .orElseThrow(this::invalidRefreshToken);
-
+        // 锁定Session
         LoginSession session = loginSessionRepository
                 .findByIdForUpdate(sessionId)
                 .orElseThrow(this::invalidRefreshToken);
@@ -258,6 +258,7 @@ public class AuthServiceImpl implements AuthService {
             throw invalidRefreshToken();
         }
 
+        // 锁定RefreshToken
         RefreshToken currentToken = refreshTokenRepository
                 .findByTokenHashForUpdate(tokenHash)
                 .orElseThrow(this::invalidRefreshToken);

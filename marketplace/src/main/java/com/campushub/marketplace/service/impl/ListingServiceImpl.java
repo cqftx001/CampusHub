@@ -1,5 +1,6 @@
 package com.campushub.marketplace.service.impl;
 
+import com.campushub.marketplace.cache.ListingDetailCache;
 import com.campushub.marketplace.domain.Listing;
 import com.campushub.marketplace.domain.ListingStatus;
 import com.campushub.marketplace.dto.ChangeListingStatusRequest;
@@ -8,6 +9,7 @@ import com.campushub.marketplace.dto.ListingSearchCriteria;
 import com.campushub.marketplace.dto.UpdateListingRequest;
 import com.campushub.marketplace.error.MarketplaceErrorCode;
 import com.campushub.marketplace.error.MarketplaceException;
+import com.campushub.marketplace.event.ListingChanged;
 import com.campushub.marketplace.mapper.ListingMapper;
 import com.campushub.marketplace.repository.ListingRepository;
 import com.campushub.marketplace.repository.projection.ListingSummaryRow;
@@ -18,6 +20,7 @@ import com.campushub.marketplace.service.ResolvedCatalogSelection;
 import com.campushub.marketplace.utils.CatalogNormalizer;
 import com.campushub.marketplace.vo.*;
 import com.campushub.shared.utils.TextNormalizer;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -38,11 +41,21 @@ public class ListingServiceImpl implements ListingService {
     private final ListingRepository listingRepository;
     private final CatalogSelectionResolver catalogSelectionResolver;
     private final ListingMapper listingMapper;
+    private final ListingDetailCache detailCache;
+    private final ApplicationEventPublisher events;
 
-    public ListingServiceImpl(ListingRepository listingRepository, CatalogSelectionResolver catalogSelectionResolver, ListingMapper listingMapper) {
+    public ListingServiceImpl(
+            ListingRepository listingRepository,
+            CatalogSelectionResolver catalogSelectionResolver,
+            ListingMapper listingMapper,
+            ListingDetailCache detailCache,
+            ApplicationEventPublisher events
+    ) {
         this.listingRepository = listingRepository;
         this.catalogSelectionResolver = catalogSelectionResolver;
         this.listingMapper = listingMapper;
+        this.detailCache = detailCache;
+        this.events = events;
     }
 
     @Override
@@ -74,6 +87,7 @@ public class ListingServiceImpl implements ListingService {
         );
 
         Listing savedListing = listingRepository.saveAndFlush(listing);
+        events.publishEvent(new ListingChanged(savedListing.getId()));
 
         return listingMapper.toView(savedListing);
     }
@@ -160,10 +174,9 @@ public class ListingServiceImpl implements ListingService {
     public ListingView getActiveListing(UUID listingId) {
         Objects.requireNonNull(listingId, "Listing ID cannot be null");
 
-        Listing listing = listingRepository.findByIdAndStatus(listingId, ListingStatus.ACTIVE)
+        return detailCache.get(listingId, () -> listingRepository.findByIdAndStatus(listingId, ListingStatus.ACTIVE)
+                        .map(listingMapper::toView))
                 .orElseThrow(() -> new MarketplaceException(MarketplaceErrorCode.LISTING_NOT_FOUND));
-
-        return listingMapper.toView(listing);
     }
 
     @Override
@@ -203,6 +216,7 @@ public class ListingServiceImpl implements ListingService {
 
         try {
             Listing saved = listingRepository.saveAndFlush(listing);
+            events.publishEvent(new ListingChanged(listingId));
 
             return listingMapper.toView(saved);
         } catch (OptimisticLockingFailureException exception) {
@@ -236,6 +250,7 @@ public class ListingServiceImpl implements ListingService {
         listing.changeStatus(request.status());
         try {
             Listing saved = listingRepository.saveAndFlush(listing);
+            events.publishEvent(new ListingChanged(listingId));
 
             return listingMapper.toView(saved);
         } catch (OptimisticLockingFailureException exception) {
@@ -313,9 +328,7 @@ public class ListingServiceImpl implements ListingService {
     private void validateUniqueImageUrls(List<String> imageUrls) {
         if (imageUrls != null && new HashSet<>(imageUrls).size() != imageUrls.size()) {
             throw new MarketplaceException(
-                    MarketplaceErrorCode.INVALID_LISTING_DETAILS,
-                    "Image URLs cannot be duplicated"
-            );
+                    MarketplaceErrorCode.INVALID_LISTING_DETAILS, "Image URLs cannot be duplicated");
         }
     }
 

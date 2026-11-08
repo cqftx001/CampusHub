@@ -32,6 +32,8 @@ spring:
     test-connection: false
 
 campushub:
+  marketplace:
+    listing-cache-enabled: false
   auth:
     jwt:
       issuer: campushub-test

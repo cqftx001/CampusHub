@@ -40,6 +40,8 @@ spring:
           timeout: 5000
           writetimeout: 5000
 campushub:
+  marketplace:
+    listing-cache-enabled: ${MARKETPLACE_LISTING_CACHE_ENABLED:true}
   oss:
     enabled: ${OSS_ENABLED:false}
     endpoint: ${OSS_ENDPOINT:}
