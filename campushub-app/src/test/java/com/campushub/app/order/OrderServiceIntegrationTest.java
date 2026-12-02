@@ -6,6 +6,7 @@ import com.campushub.marketplace.domain.ListingStatus;
 import com.campushub.marketplace.error.MarketplaceErrorCode;
 import com.campushub.marketplace.repository.CategoryRepository;
 import com.campushub.marketplace.repository.ListingRepository;
+import com.campushub.order.domain.CancelReason;
 import com.campushub.order.domain.OrderStatus;
 import com.campushub.order.dto.CreateOrderRequest;
 import com.campushub.order.dto.OrderRole;
@@ -127,6 +128,7 @@ class OrderServiceIntegrationTest {
 
         assertThat(cancelled.status()).isEqualTo(OrderStatus.CANCELLED);
         assertThat(cancelled.cancelledByAccountId()).isEqualTo(sellerId);
+        assertThat(cancelled.cancelReason()).isEqualTo(CancelReason.SELLER);
         assertThat(listingStatus()).isEqualTo(ListingStatus.ACTIVE);
     }
 
@@ -136,10 +138,11 @@ class OrderServiceIntegrationTest {
         Instant now = Instant.now();
         jdbcTemplate.update("""
                 INSERT INTO ordering.orders (id, listing_id, active_listing_id, buyer_account_id, seller_account_id,
-                    listing_title, price, currency, status, created_at, updated_at, version)
-                VALUES (?, ?, ?, ?, ?, 't', 1.00, 'USD', 'RESERVED', ?, ?, 0)
+                    listing_title, price, currency, status, created_at, updated_at, expires_at, version)
+                VALUES (?, ?, ?, ?, ?, 't', 1.00, 'USD', 'RESERVED', ?, ?, ?, 0)
                 """, UUID.randomUUID(), listing.getId(), listing.getId(), UUID.randomUUID(), sellerId,
-                java.sql.Timestamp.from(now), java.sql.Timestamp.from(now));
+                java.sql.Timestamp.from(now), java.sql.Timestamp.from(now),
+                java.sql.Timestamp.from(now.plusSeconds(3600)));
 
         assertThatThrownBy(() -> orderService.reserve(buyerId, new CreateOrderRequest(listing.getId(), null)))
                 .extracting(OrderServiceIntegrationTest::code).isEqualTo(OrderErrorCode.LISTING_ALREADY_RESERVED);

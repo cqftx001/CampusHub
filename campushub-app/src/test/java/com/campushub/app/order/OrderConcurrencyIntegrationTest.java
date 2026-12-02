@@ -170,7 +170,8 @@ class OrderConcurrencyIntegrationTest {
                 listing.getTitle(),
                 listing.getPrice(),
                 listing.getCurrency(),
-                null
+                null,
+                java.time.Instant.now().plus(java.time.Duration.ofHours(48))
         );
     }
 

@@ -20,5 +20,11 @@ services:
     ports:
       - "6379:6379"
 
+  rabbitmq:
+    image: rabbitmq:3.13-management
+    ports:
+      - "5672:5672"   # AMQP
+      - "15672:15672" # 管理后台 http://localhost:15672 (guest/guest)
+
 volumes:
   postgres-data:

@@ -7,6 +7,7 @@ import com.campushub.shared.utils.TextNormalizer;
 import jakarta.persistence.*;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -15,7 +16,9 @@ import java.util.UUID;
  * <pre>
  *   (create) ──► RESERVED ──complete (seller)──► COMPLETED
  *                    │
- *                    └──cancel (buyer|seller)──► CANCELLED
+ *                    ├──cancel (buyer|seller)──► CANCELLED (reason BUYER / SELLER)
+ *                    │
+ *                    └──expire (定时任务, now > expiresAt)──► CANCELLED (reason TIMEOUT)
  * </pre>
  * COMPLETED 与 CANCELLED 都是终态。
  */
@@ -61,6 +64,14 @@ public class PurchaseOrder extends BaseEntity {
     @Column(name = "cancelled_by_account_id")
     private UUID cancelledByAccountId;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "cancel_reason", length = 32)
+    private CancelReason cancelReason;
+
+    /** 预占到期时间：超过这个时间还是 RESERVED，就会被定时任务自动取消。 */
+    @Column(name = "expires_at", nullable = false, updatable = false)
+    private Instant expiresAt;
+
     protected PurchaseOrder() {
     }
 
@@ -71,7 +82,8 @@ public class PurchaseOrder extends BaseEntity {
             String listingTitle,
             BigDecimal price,
             String currency,
-            String pickupNote
+            String pickupNote,
+            Instant expiresAt
     ) {
         this.listingId = Objects.requireNonNull(listingId, "Listing ID cannot be null");
         this.buyerAccountId = Objects.requireNonNull(buyerAccountId, "Buyer account ID cannot be null");
@@ -80,6 +92,7 @@ public class PurchaseOrder extends BaseEntity {
         this.price = Objects.requireNonNull(price, "Price cannot be null");
         this.currency = Objects.requireNonNull(currency, "Currency cannot be null");
         this.pickupNote = TextNormalizer.stripToNull(pickupNote);
+        this.expiresAt = Objects.requireNonNull(expiresAt, "Expires at cannot be null");
         this.status = OrderStatus.RESERVED;
         this.activeListingId = listingId;
     }
@@ -95,6 +108,24 @@ public class PurchaseOrder extends BaseEntity {
 
         status = OrderStatus.CANCELLED;
         cancelledByAccountId = actorAccountId;
+        cancelReason = buyerAccountId.equals(actorAccountId) ? CancelReason.BUYER : CancelReason.SELLER;
+        activeListingId = null;
+    }
+
+    /** 还在预占中，并且已经过了到期时间。 */
+    public boolean isExpired(Instant now) {
+        return status == OrderStatus.RESERVED && expiresAt.isBefore(now);
+    }
+
+    /** Called by the expiry job, not by a user, so there is no actor. */
+    public void expire(Instant now) {
+        if (!isExpired(now)) {
+            throw new OrderException(OrderErrorCode.INVALID_ORDER_TRANSITION);
+        }
+
+        status = OrderStatus.CANCELLED;
+        cancelledByAccountId = null;
+        cancelReason = CancelReason.TIMEOUT;
         activeListingId = null;
     }
 
@@ -159,5 +190,13 @@ public class PurchaseOrder extends BaseEntity {
 
     public UUID getCancelledByAccountId() {
         return cancelledByAccountId;
+    }
+
+    public CancelReason getCancelReason() {
+        return cancelReason;
+    }
+
+    public Instant getExpiresAt() {
+        return expiresAt;
     }
 }

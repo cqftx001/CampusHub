@@ -41,6 +41,12 @@ migrations, module isolation, and testable service design.
   unique `active_listing_id` column guarantees at most one live reservation per
   listing even if a code path skips the lock. A 20-thread test proves exactly
   one winner, on H2 and PostgreSQL 16.
+- **Reservation timeout with RabbitMQ** — a reservation that is not picked up
+  within 2 hours is cancelled and the listing goes back on sale. The order id
+  goes to a delay queue (queue TTL + dead-letter exchange, no plugin); the
+  consumer re-checks the order under the listing row lock, so duplicate
+  messages and races with "complete" are harmless. A 5-minute scan catches
+  lost messages.
 - **Real-time buyer–seller chat** — STOMP over WebSocket, authenticated in the
   CONNECT frame with the same JWT + Redis session check as REST. Messages are
   persisted first, pushed after commit, and fanned out across instances with
@@ -76,7 +82,7 @@ migrations, module isolation, and testable service design.
 
 后端使用 JDK 21，在仓库根目录执行 `mvn -B verify`。现有集成测试使用 H2 的 PostgreSQL 兼容模式，部分 Redis 和 OSS 交互使用测试替身。HTTP 接口见 [API 文档](api.md)。
 
-在 Web 仓库执行 `npm ci`、`npm run build` 和 `npm run lint`。开发环境中 Vite 在 `localhost:3000` 将 `/api` 转发到 `localhost:8080`。后端仓库的 Docker Compose 提供 PostgreSQL、Redis 和 Mailpit。
+在 Web 仓库执行 `npm ci`、`npm run build` 和 `npm run lint`。开发环境中 Vite 在 `localhost:3000` 将 `/api` 转发到 `localhost:8080`。后端仓库的 Docker Compose 提供 PostgreSQL、Redis、RabbitMQ 和 Mailpit。
 
 ## 商品缓存
 

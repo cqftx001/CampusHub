@@ -12,6 +12,9 @@ import com.campushub.order.service.OrderService;
 import com.campushub.order.vo.OrderPageView;
 import com.campushub.order.vo.OrderView;
 import jakarta.persistence.EntityManager;
+import com.campushub.order.event.OrderReservedEvent;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.data.domain.Page;
@@ -20,6 +23,8 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
@@ -45,15 +50,21 @@ public class OrderServiceImpl implements OrderService {
     private final OrderRepository orderRepository;
     private final ListingReservations listingReservations;
     private final EntityManager entityManager;
+    private final Duration reservationTtl;
+    private final ApplicationEventPublisher eventPublisher;
 
     public OrderServiceImpl(
             OrderRepository orderRepository,
             ListingReservations listingReservations,
-            EntityManager entityManager
+            EntityManager entityManager,
+            @Value("${campushub.order.reservation-ttl:2h}") Duration reservationTtl,
+            ApplicationEventPublisher eventPublisher
     ) {
         this.orderRepository = orderRepository;
         this.listingReservations = listingReservations;
         this.entityManager = entityManager;
+        this.reservationTtl = reservationTtl;
+        this.eventPublisher = eventPublisher;
     }
 
     @Override
@@ -85,10 +96,17 @@ public class OrderServiceImpl implements OrderService {
                     reserved.title(),
                     reserved.price(),
                     reserved.currency(),
-                    request.pickupNote()
+                    request.pickupNote(),
+                    Instant.now().plus(reservationTtl)
             );
 
-            return OrderView.from(orderRepository.saveAndFlush(order));
+            PurchaseOrder saved = orderRepository.saveAndFlush(order);
+
+            // 5) 事务提交后再发延迟消息（见 OrderReservedEventListener）。
+            //    如果现在就发，事务万一回滚，消费者会收到一个不存在的订单。
+            eventPublisher.publishEvent(new OrderReservedEvent(saved.getId()));
+
+            return OrderView.from(saved);
         });
     }
 
@@ -108,6 +126,40 @@ public class OrderServiceImpl implements OrderService {
             order.complete(actorAccountId);
             listingReservations.markSold(order.getListingId());
         });
+    }
+
+    /*
+     * 预占超时取消：MQ 消费者（主路径）和兜底扫表任务都调用它，每次一个订单一个独立事务。
+     * 同一个订单可能被调用多次（消息重投、扫表和消息撞上），所以必须幂等。
+     * 和用户 cancel/complete 走同一套锁顺序（listing → order），所以：
+     *   - 卖家刚好同时点了"完成"：谁先拿到 listing 行锁谁赢，后来的那个 refresh 后看到
+     *     状态已不是 RESERVED，直接放弃。
+     *   - 消息和扫表同时处理同一订单 / 消息重复投递：第二个拿到锁后发现已经是 CANCELLED，直接放弃。
+     * 所以不需要分布式锁。返回 true 表示这次真的取消了。
+     */
+    @Override
+    @Transactional
+    public boolean expireIfDue(UUID orderId, Instant now) {
+        Objects.requireNonNull(orderId, "Order ID cannot be null");
+        Objects.requireNonNull(now, "Now cannot be null");
+
+        PurchaseOrder order = orderRepository.findById(orderId).orElse(null);
+        if (order == null || !order.isExpired(now)) {
+            return false;
+        }
+
+        listingReservations.lockForUpdate(order.getListingId());
+        refresh(order);
+
+        // 拿到锁之后再检查一次：期间可能已被买家取消 / 卖家完成 / 别的实例处理掉
+        if (!order.isExpired(now)) {
+            return false;
+        }
+
+        order.expire(now);
+        listingReservations.releaseReservation(order.getListingId());
+        orderRepository.saveAndFlush(order);
+        return true;
     }
 
     @Override

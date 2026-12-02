@@ -14,6 +14,11 @@ spring:
     hibernate:
       ddl-auto: validate
     open-in-view: false
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USERNAME:guest}
+    password: ${RABBITMQ_PASSWORD:guest}
   data:
     redis:
       host: ${REDIS_HOST:localhost}
@@ -58,6 +63,15 @@ spring:
           timeout: 5000
           writetimeout: 5000
 campushub:
+  order:
+    # 预占多久没交易就自动取消、商品重新上架。
+    # 这个值也是 RabbitMQ 延迟队列的 x-message-ttl（队列名里带 TTL，改了会自动用新队列）
+    reservation-ttl: ${ORDER_RESERVATION_TTL:2h}
+    # 主路径：下单后发一条延迟消息，到期由消费者取消订单
+    expiry-mq-enabled: ${ORDER_EXPIRY_MQ_ENABLED:true}
+    # 兜底：低频扫表，处理发送失败/丢失的消息
+    expiry-job-enabled: ${ORDER_EXPIRY_JOB_ENABLED:true}
+    expiry-scan-interval: ${ORDER_EXPIRY_SCAN_INTERVAL:5m}
   assistant:
     max-tool-rounds: ${ASSISTANT_MAX_TOOL_ROUNDS:5}
     history-size: ${ASSISTANT_HISTORY_SIZE:20}

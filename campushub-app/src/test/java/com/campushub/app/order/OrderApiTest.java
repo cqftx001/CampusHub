@@ -66,7 +66,7 @@ class OrderApiTest {
         UUID listingId = UUID.randomUUID();
         when(orderService.reserve(eq(buyerId), any(CreateOrderRequest.class))).thenReturn(new OrderView(
                 UUID.randomUUID(), listingId, buyerId, UUID.randomUUID(), "Desk", new BigDecimal("80.00"), "USD",
-                OrderStatus.RESERVED, null, null, 0, Instant.now(), Instant.now()));
+                OrderStatus.RESERVED, null, null, null, Instant.now().plusSeconds(3600), 0, Instant.now(), Instant.now()));
 
         mockMvc.perform(post("/api/orders").with(authenticatedAs(buyerId))
                         .contentType(MediaType.APPLICATION_JSON)
