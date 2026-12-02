@@ -18,9 +18,10 @@ detail cache.
   status. Only the seller can edit; edits and status changes carry an
   `expectedVersion` checked by JPA optimistic locking. Repeating the current
   target status is idempotent.
-- **Status lifecycle** — `ACTIVE` ↔ `SOLD` / `WITHDRAWN`. `RESERVED` is in the
-  domain model for the upcoming order flow and is not reachable through the API
-  yet.
+- **Status lifecycle** — sellers move `ACTIVE` ↔ `SOLD` / `WITHDRAWN`.
+  `RESERVED` is set and cleared only by the Order Module through
+  `com.campushub.marketplace.api` (reserve → `RESERVED`, cancel → `ACTIVE`,
+  complete → `SOLD`).
 - **Image upload** — multipart upload to Alibaba Cloud OSS. The whole batch is
   validated first (count, size, file signature for JPEG / PNG / WebP); if the
   batch fails part-way, objects already stored are deleted.
@@ -65,5 +66,5 @@ User feature modules and has no cross-schema foreign key to them.
 - Offset pagination plus a count query; deep pages get slower.
 - Uploaded images that never end up on a listing are not cleaned up yet.
 
-Bidding, offers, carts, payments, messaging, and recommendations are out of
-scope.
+Bidding, offers, carts, payments, and recommendations are out of scope.
+Orders and buyer-seller chat live in the Order and Messaging modules.

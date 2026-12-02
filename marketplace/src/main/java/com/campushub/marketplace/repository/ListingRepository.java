@@ -10,8 +10,10 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+import jakarta.persistence.LockModeType;
 
 import java.math.BigDecimal;
 import java.util.Optional;
@@ -215,4 +217,13 @@ public interface ListingRepository
             }
     )
     Optional<Listing> findById(UUID id);
+
+    /*
+     * 订单链路专用：SELECT ... FOR UPDATE 行锁。
+     * 不带 EntityGraph，避免 PostgreSQL 报 "FOR UPDATE cannot be applied to
+     * the nullable side of an outer join"（brand 是 left join）。
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select listing from Listing listing where listing.id = :listingId")
+    Optional<Listing> findByIdForUpdate(@Param("listingId") UUID listingId);
 }

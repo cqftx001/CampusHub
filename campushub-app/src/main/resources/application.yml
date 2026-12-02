@@ -42,6 +42,9 @@ spring:
 campushub:
   marketplace:
     listing-cache-enabled: ${MARKETPLACE_LISTING_CACHE_ENABLED:true}
+  messaging:
+    allowed-origins: ${MESSAGING_ALLOWED_ORIGINS:http://localhost:3000}
+    redis-relay: ${MESSAGING_REDIS_RELAY_ENABLED:true}
   oss:
     enabled: ${OSS_ENABLED:false}
     endpoint: ${OSS_ENDPOINT:}

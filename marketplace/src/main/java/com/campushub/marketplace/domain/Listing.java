@@ -285,6 +285,24 @@ public class Listing extends BaseEntity {
         status = ListingStatus.RESERVED;
     }
 
+    /** Order cancelled: the item goes back on the market. */
+    public void releaseReservation() {
+        if (status != ListingStatus.RESERVED) {
+            throw new MarketplaceException(MarketplaceErrorCode.INVALID_STATUS_TRANSITION);
+        }
+
+        status = ListingStatus.ACTIVE;
+    }
+
+    /** In-person hand-off confirmed: the reserved item is sold. */
+    public void completeSale() {
+        if (status != ListingStatus.RESERVED) {
+            throw new MarketplaceException(MarketplaceErrorCode.INVALID_STATUS_TRANSITION);
+        }
+
+        status = ListingStatus.SOLD;
+    }
+
     public UUID getSellerAccountId() {
         return sellerAccountId;
     }

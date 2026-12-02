@@ -47,6 +47,9 @@ public class SecurityConfiguration {
                                 "/api/auth/password-reset/request",
                                 "/api/auth/password-reset/confirm"
                         ).permitAll()
+                        // WebSocket 握手：浏览器无法给 WS 升级请求加 Authorization 头，
+                        // 鉴权放在 STOMP CONNECT 帧里做（见 messaging 模块 StompAuthChannelInterceptor）
+                        .requestMatchers("/ws", "/ws/**").permitAll()
                         .anyRequest().authenticated()
                 );
 

@@ -418,7 +418,8 @@ and supplies a same-origin return location so the user can resume the original
 Marketplace page after authentication.
 
 Marketplace V1 uses fixed USD asking prices. It does not include bidding,
-offers, carts, orders, payments, inventory reservation, or messaging.
+offers, carts, or payments. Reservations are handled by the Orders API and
+buyer-seller chat by the Messaging API (see below).
 
 Listing conditions:
 
@@ -434,9 +435,8 @@ Listing statuses:
 - `ACTIVE`: visible in search results.
 - `SOLD`: hidden from search results.
 - `WITHDRAWN`: hidden from search results.
-- `RESERVED`: hidden from search results; reserved by an order. The status
-  exists in the domain model for the upcoming order flow and cannot be set
-  through this API yet.
+- `RESERVED`: hidden from search results; set and cleared only by the Orders
+  API (reserve, cancel, complete), never by Change Listing Status.
 
 ### Upload Marketplace Images
 
@@ -865,3 +865,59 @@ Errors:
 - `409 MARKETPLACE_1004`: the requested status transition is not allowed.
 - `409 MARKETPLACE_1005`: the listing changed after `expectedVersion` was read.
 - `503 AUTH_1016`: the online authentication-session registry is unavailable.
+
+## Orders
+
+All order endpoints require `Authorization: Bearer <access token>`. Non-participants get `404 ORDER_1001`
+(the API does not reveal whether an order exists).
+
+Lifecycle: `RESERVED → COMPLETED` (seller confirms hand-off, listing becomes `SOLD`) or
+`RESERVED → CANCELLED` (buyer or seller, listing returns to `ACTIVE`). No payment is processed.
+
+### Reserve Listing
+
+- Method: `POST`
+- Path: `/api/orders`
+- Success status: `201 Created`
+
+```json
+{ "listingId": "uuid", "pickupNote": "after 5pm at the library (optional, ≤500 chars)" }
+```
+
+Rules: the listing must be `ACTIVE`; a seller cannot reserve their own listing (`403 MARKETPLACE_1016`).
+When several buyers race, exactly one succeeds and the rest get `409 MARKETPLACE_1015`.
+Retrying with the same buyer and listing returns the existing reservation. The order stores a snapshot of
+title, price and currency.
+
+### List / Get Orders
+
+- `GET /api/orders?role=BUYER|SELLER&page=0&size=20`
+- `GET /api/orders/{orderId}`
+
+### Cancel / Complete
+
+- `POST /api/orders/{orderId}/cancel` (buyer or seller)
+- `POST /api/orders/{orderId}/complete` (seller only, otherwise `403 ORDER_1003`)
+
+Terminal orders return `409 ORDER_1002`.
+
+## Messaging
+
+### REST
+
+| Method | Path | Notes |
+| --- | --- | --- |
+| `POST` | `/api/conversations` | `{ "listingId" }`. Buyer opens (or gets) their conversation for a listing. Listing must be `ACTIVE` or `RESERVED`. |
+| `GET` | `/api/conversations?page&size` | Caller's conversations, most recent activity first. |
+| `GET` | `/api/conversations/{id}/messages?before=&after=&size=30` | Cursor pagination by message id, items oldest → newest. `before` scrolls up; `after` catches up after a reconnect. |
+| `POST` | `/api/conversations/{id}/messages` | `{ "content", "clientMessageId" }`. `clientMessageId` is an optional idempotency key. |
+
+### WebSocket (STOMP)
+
+1. Connect to `ws://<host>/ws` and send `CONNECT` with header `Authorization: Bearer <access token>`.
+2. `SUBSCRIBE /user/queue/messages` for new messages (payload matches the REST message view, dedupe by `id`).
+3. `SUBSCRIBE /user/queue/errors` for errors caused by your own `SEND`s.
+4. `SEND /app/conversations/{id}/messages` with `{ "content", "clientMessageId" }`.
+
+Only `/user/queue/**` subscriptions and `/app/**` sends are accepted. Allowed browser origins come from
+`MESSAGING_ALLOWED_ORIGINS`.
