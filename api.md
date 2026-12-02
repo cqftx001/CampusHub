@@ -113,6 +113,9 @@ Errors:
 - `403 AUTH_1014`: the account is disabled.
 - `503 AUTH_1016`: the online authentication-session registry is unavailable;
   no token pair is issued.
+- `429 AUTH_1017`: too many failed logins for this identifier or client IP in
+  the current window (defaults: 5 per identifier, 50 per IP, 15-minute window).
+- `503 AUTH_1018`: login protection (Redis) is unavailable; login fails closed.
 
 ### Refresh Token
 
@@ -250,6 +253,89 @@ Errors:
   its login session.
 - `503 AUTH_1016`: the online authentication-session registry is unavailable.
 
+### Change Password
+
+- Method: `POST`
+- Path: `/api/auth/password/change`
+- Authentication: `Authorization: Bearer <access-token>`
+- Success status: `200 OK`
+
+Request:
+
+```json
+{
+  "currentPassword": "OldPassword1!",
+  "newPassword": "NewPassword1!"
+}
+```
+
+`newPassword` must be 8-72 characters and contain uppercase, lowercase, numeric,
+and special (`!@#$%^&*._-`) characters. A successful change revokes every active
+login session, refresh token, and online Redis session of the account, so the
+user must log in again on every device.
+
+Errors:
+
+- `400 COMMON_1001`: request validation failed.
+- `400 AUTH_1019`: the current password is incorrect.
+- `400 AUTH_1020`: the new password matches the current password.
+- `401 AUTH_1005`: the access token is missing, invalid, expired, or is not
+  current for its login session.
+- `503 AUTH_1016`: the online authentication-session registry is unavailable.
+
+### Request Password Reset
+
+- Method: `POST`
+- Path: `/api/auth/password-reset/request`
+- Authentication: none
+- Success status: `202 Accepted`
+
+Request:
+
+```json
+{
+  "email": "campus.user@example.com"
+}
+```
+
+The response is the same for unknown, unverified, and cooled-down addresses to
+avoid account enumeration. For a verified account, the service replaces any
+earlier reset token and emails a single-use link that expires after 15 minutes
+(`PASSWORD_RESET_TOKEN_TTL`). Requests for the same address are limited by a
+60-second Redis cooldown (`PASSWORD_RESET_REQUEST_COOLDOWN`).
+
+Errors:
+
+- `400 COMMON_1001`: request validation failed.
+- `503 AUTH_1021`: password reset is temporarily unavailable.
+
+### Confirm Password Reset
+
+- Method: `POST`
+- Path: `/api/auth/password-reset/confirm`
+- Authentication: none
+- Success status: `200 OK`
+
+Request:
+
+```json
+{
+  "token": "raw-reset-token-from-email",
+  "newPassword": "NewPassword1!"
+}
+```
+
+The token is consumed once. The new password follows the same rules as Change
+Password. On success every active login session, refresh token, and online
+Redis session of the account is revoked.
+
+Errors:
+
+- `400 COMMON_1001`: request validation failed.
+- `400 AUTH_1020`: the new password matches the current password.
+- `400 AUTH_1022`: the reset token is invalid, expired, or already used.
+- `503 AUTH_1021`: password reset is temporarily unavailable.
+
 ## JWT Contract
 
 - Signing: HS256 using a Base64-encoded secret of at least 256 bits.
@@ -266,6 +352,63 @@ Errors:
 - Refresh rotates both the database refresh token and the Redis `jti`.
 - OAuth remains deferred.
 
+## User Profile
+
+### Get My Profile
+
+- Method: `GET`
+- Path: `/api/me/profile`
+- Authentication: `Authorization: Bearer <access-token>`
+- Success status: `200 OK`
+
+Response data (fields are `null` until the profile is first saved):
+
+```json
+{
+  "accountId": "uuid",
+  "avatarUrl": "https://example.com/avatar.png",
+  "gender": "PREFER_NOT_TO_SAY",
+  "birthDate": "2002-05-01",
+  "firstName": "Campus",
+  "lastName": "User"
+}
+```
+
+### Replace My Profile
+
+- Method: `PUT`
+- Path: `/api/me/profile`
+- Authentication: `Authorization: Bearer <access-token>`
+- Success status: `200 OK`
+
+Request (all fields optional; the request replaces the whole profile, so an
+omitted field is cleared):
+
+```json
+{
+  "avatarUrl": "https://example.com/avatar.png",
+  "gender": "FEMALE",
+  "birthDate": "2002-05-01",
+  "firstName": "Campus",
+  "lastName": "User"
+}
+```
+
+- `avatarUrl`: HTTPS URL, at most 2048 characters.
+- `gender`: `MALE`, `FEMALE`, `OTHER`, or `PREFER_NOT_TO_SAY`.
+- `birthDate`: must be in the past.
+- `firstName`, `lastName`: at most 100 characters each.
+
+The profile row is created on the first update. Response data uses the Get My
+Profile representation.
+
+Errors:
+
+- `400 COMMON_1001`: request validation failed.
+- `401 AUTH_1005`: the access token is missing, invalid, expired, or is not
+  current for its login session.
+- `409 USER_1001`: the profile was updated concurrently.
+
 ## Marketplace
 
 All Marketplace endpoints require a current Bearer access token. An API request
@@ -275,7 +418,8 @@ and supplies a same-origin return location so the user can resume the original
 Marketplace page after authentication.
 
 Marketplace V1 uses fixed USD asking prices. It does not include bidding,
-offers, carts, orders, payments, inventory reservation, or messaging.
+offers, carts, or payments. Reservations are handled by the Orders API and
+buyer-seller chat by the Messaging API (see below).
 
 Listing conditions:
 
@@ -291,6 +435,8 @@ Listing statuses:
 - `ACTIVE`: visible in search results.
 - `SOLD`: hidden from search results.
 - `WITHDRAWN`: hidden from search results.
+- `RESERVED`: hidden from search results; set and cleared only by the Orders
+  API (reserve, cancel, complete), never by Change Listing Status.
 
 ### Upload Marketplace Images
 

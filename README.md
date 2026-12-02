@@ -15,6 +15,10 @@ The project focuses on production-oriented backend concerns such as
 authentication, session security, transactional boundaries, database
 migrations, module isolation, and testable service design.
 
+## Demo
+
+![CampusHub Demo](./demo.gif)
+
 ---
 
 ## Engineering Highlights
