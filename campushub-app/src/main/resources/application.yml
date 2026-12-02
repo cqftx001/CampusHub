@@ -24,6 +24,24 @@ spring:
       host: ${REDIS_HOST:localhost}
       port: ${REDIS_PORT:6379}
       password: ${REDIS_PASSWORD}
+  ai:
+    # Only the chat model is used; turn the other OpenAI clients off.
+    model:
+      embedding: none
+      image: none
+      audio:
+        speech: none
+        transcription: none
+      moderation: none
+    # OpenAI-compatible API. Dev: local Ollama (default below). Demo: any hosted
+    # OpenAI-compatible endpoint, set AI_BASE_URL / AI_API_KEY / AI_MODEL.
+    openai:
+      base-url: ${AI_BASE_URL:http://localhost:11434}
+      api-key: ${AI_API_KEY:ollama}
+      chat:
+        options:
+          model: ${AI_MODEL:qwen2.5:7b}
+          temperature: 0.2
   servlet:
     multipart:
       max-file-size: 5MB
@@ -54,6 +72,10 @@ campushub:
     # 兜底：低频扫表，处理发送失败/丢失的消息
     expiry-job-enabled: ${ORDER_EXPIRY_JOB_ENABLED:true}
     expiry-scan-interval: ${ORDER_EXPIRY_SCAN_INTERVAL:5m}
+  assistant:
+    max-tool-rounds: ${ASSISTANT_MAX_TOOL_ROUNDS:5}
+    history-size: ${ASSISTANT_HISTORY_SIZE:20}
+    history-ttl: ${ASSISTANT_HISTORY_TTL:24h}
   marketplace:
     listing-cache-enabled: ${MARKETPLACE_LISTING_CACHE_ENABLED:true}
   messaging:

@@ -72,8 +72,10 @@ migrations, module isolation, and testable service design.
 
      order (→ marketplace.api)   messaging (→ marketplace.api)
 
+     assistant (→ ListingService, OrderService；Spring AI 工具调用，见 assistant/README.md)
+
         Future module boundaries:
-        payment · assistant
+        payment
 ```
 
 ## 验证现有功能

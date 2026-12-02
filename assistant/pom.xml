@@ -18,5 +18,47 @@
             <groupId>com.campushub</groupId>
             <artifactId>shared-kernel</artifactId>
         </dependency>
+
+        <!-- The assistant only calls the public service interfaces of these modules. -->
+        <dependency>
+            <groupId>com.campushub</groupId>
+            <artifactId>marketplace</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.campushub</groupId>
+            <artifactId>order</artifactId>
+        </dependency>
+
+        <!--
+          One OpenAI-compatible client covers both setups:
+          local Ollama (http://localhost:11434) for dev, a hosted model for the demo.
+        -->
+        <dependency>
+            <groupId>org.springframework.ai</groupId>
+            <artifactId>spring-ai-starter-model-openai</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-web</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-validation</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-redis</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.security</groupId>
+            <artifactId>spring-security-core</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 </project>

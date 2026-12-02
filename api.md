@@ -933,3 +933,18 @@ timeout does nothing.
 
 Only `/user/queue/**` subscriptions and `/app/**` sends are accepted. Allowed browser origins come from
 `MESSAGING_ALLOWED_ORIGINS`.
+
+## Assistant
+
+All endpoints need `Authorization: Bearer <access token>`. Design and manual test prompts: [assistant/README.md](assistant/README.md).
+
+| Method | Path | Notes |
+| --- | --- | --- |
+| `POST` | `/api/assistant/chat` | `{ "message" }` (1–1000 chars) → `{ "reply", "actions": [PendingAction] }`. |
+| `GET` | `/api/assistant/history` | Last 20 user/assistant messages (Redis, 24h TTL). |
+| `DELETE` | `/api/assistant/history` | Clear the chat. |
+
+`PendingAction` = `{ "type": "PLACE_ORDER" | "SEND_MESSAGE", "listingId", "listingTitle", "price", "currency", "text" }`.
+The assistant never writes by itself: the client confirms a `PLACE_ORDER` with `POST /api/orders`
+and a `SEND_MESSAGE` with `POST /api/conversations` + `POST /api/conversations/{id}/messages`.
+Model failure returns `503` with code `ASSISTANT_1001`.
