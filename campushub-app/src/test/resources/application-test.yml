@@ -32,6 +32,12 @@ spring:
     test-connection: false
 
 campushub:
+  order:
+    reservation-ttl: 2h
+    # 测试环境没有 RabbitMQ；消费者逻辑直接调用 OrderExpiryListener 测
+    expiry-mq-enabled: false
+    # 测试里直接调用 OrderExpiryJob，不让后台线程在测试中途改数据
+    expiry-job-enabled: false
   marketplace:
     listing-cache-enabled: false
   messaging:

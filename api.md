@@ -901,6 +901,18 @@ title, price and currency.
 
 Terminal orders return `409 ORDER_1002`.
 
+### Reservation Timeout
+
+Every order has `expiresAt` (= reserve time + `campushub.order.reservation-ttl`, default `2h`).
+If it is still `RESERVED` after that, it is cancelled automatically: `status = CANCELLED`,
+`cancelReason = TIMEOUT`, `cancelledByAccountId = null`, and the listing goes back to `ACTIVE`.
+User cancels set `cancelReason` to `BUYER` or `SELLER`.
+
+Mechanism: on reserve, the order id is sent (after commit) to a RabbitMQ delay queue with a queue-level
+TTL; when it expires it is dead-lettered to `order.reservation.expired`, whose consumer cancels the order.
+A scan every 5 minutes catches any message that was lost. If the seller completes the order first, the
+timeout does nothing.
+
 ## Messaging
 
 ### REST
