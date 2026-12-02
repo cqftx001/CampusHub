@@ -1,26 +1,46 @@
 # Marketplace Module
 
-The Marketplace Module owns labels, fixed-price listings, listing search, and
-seller-controlled listing lifecycle behavior. It intentionally contains no
-business code yet.
+The Marketplace Module owns the product catalog, fixed-price listings, listing
+search, seller-controlled listing lifecycle, listing images, and the listing
+detail cache.
 
-## Overview
+## Current Scope
 
-- Search and discovery are label-first. Free text is a secondary signal for
-  product names and model numbers such as `RTX 5090`.
-- Labels come from a controlled catalog. Sellers cannot create free-form labels.
-- Child labels retain their parent labels, so `graphics-cards` listings also
-  appear under `electronics`.
-- The client is photo-led and keeps listing cards concise. V1 supports one
-  optional HTTPS cover image without introducing upload or storage behavior.
-- Every endpoint requires authentication. The API returns JSON `401` responses;
-  the frontend owns login redirect and same-origin return navigation.
+- **Catalog** — a seeded, controlled catalog of two-level categories and
+  brands (Flyway `V1_7`). Sellers pick from it and cannot create free-form
+  categories or brands.
+- **Listings** — fixed USD asking price, condition, delivery method, and 1–8
+  ordered image URLs; the first image is the primary image.
+- **Search** — optional keyword, category (a first-level slug includes its
+  children), brand, condition, and price range, with offset pagination
+  (`size` ≤ 50). Only `ACTIVE` listings are searchable.
+- **Seller management** — list my listings, replace listing content, and change
+  status. Only the seller can edit; edits and status changes carry an
+  `expectedVersion` checked by JPA optimistic locking. Repeating the current
+  target status is idempotent.
+- **Status lifecycle** — `ACTIVE` ↔ `SOLD` / `WITHDRAWN`. `RESERVED` is in the
+  domain model for the upcoming order flow and is not reachable through the API
+  yet.
+- **Image upload** — multipart upload to Alibaba Cloud OSS. The whole batch is
+  validated first (count, size, file signature for JPEG / PNG / WebP); if the
+  batch fails part-way, objects already stored are deleted.
+- **Listing detail cache** — Redis Cache-Aside for active listing details:
+  - entries live 45–60 s (randomized TTL), missing listings 5 s;
+  - writes publish `ListingChanged`, and an after-commit listener deletes the
+    cache entry;
+  - refills claim a unique marker with `SETNX`, and a Lua script writes the
+    value only if the marker is still current, so an in-flight read cannot
+    write back stale data after an update;
+  - Redis failures fall back to the database;
+  - `MARKETPLACE_LISTING_CACHE_ENABLED=false` turns the cache off for
+    comparison runs.
 
-## V1 Endpoints
+## Endpoints
 
 | Endpoint | Authorization | Purpose |
 |---|---|---|
-| `GET /api/marketplace/labels` | Authenticated | Get the active label catalog |
+| `GET /api/marketplace/catalog` | Authenticated | Get categories and brands |
+| `POST /api/marketplace/images` | Authenticated | Upload listing images to OSS |
 | `GET /api/marketplace/listings` | Authenticated | Search active listings |
 | `GET /api/marketplace/listings/{id}` | Authenticated | Get a visible listing |
 | `POST /api/marketplace/listings` | Authenticated | Publish an active listing |
@@ -28,24 +48,22 @@ business code yet.
 | `PUT /api/marketplace/listings/{id}` | Listing seller | Replace listing content |
 | `PATCH /api/marketplace/listings/{id}/status` | Listing seller | Sell, withdraw, or reactivate |
 
-## Search Contract
-
-Requested labels use AND semantics: a result contains every requested label but
-may contain additional labels. Search exposes deterministic pagination and the
-`RELEVANCE`, `NEWEST`, `PRICE_ASC`, and `PRICE_DESC` sorts. Label-only browsing
-defaults to newest first.
-
-The initial implementation uses PostgreSQL tables and indexes rather than a
-separate search service. It should page matching listing IDs first and load the
-corresponding labels in a second bounded query, avoiding collection-join
-pagination and N+1 reads.
+Every endpoint returns JSON `401` without a current access token; the frontend
+owns login redirects. Request and response contracts are in `/api.md`.
 
 ## Module Boundary
 
-Marketplace stores the authenticated seller's account UUID but does not depend
-on the Auth or User feature modules and does not create a cross-schema foreign
-key. `AuthenticatedAccount` from `shared-kernel` is the identity contract.
+Marketplace stores the seller's account UUID but does not depend on the Auth or
+User feature modules and has no cross-schema foreign key to them.
+`AuthenticatedAccount` from `shared-kernel` is the identity contract.
 
-Orders, payments, inventory reservation, bidding, offers, messaging, media
-upload, recommendations, and label administration remain out of V1 scope.
-Detailed HTTP contracts and error cases are documented in `/api.md`.
+## Known Limits
+
+- Keyword search uses `LIKE` across several columns, which cannot use a B-tree
+  index for leading wildcards; large data sets need full-text search or a
+  search engine.
+- Offset pagination plus a count query; deep pages get slower.
+- Uploaded images that never end up on a listing are not cleaned up yet.
+
+Bidding, offers, carts, payments, messaging, and recommendations are out of
+scope.

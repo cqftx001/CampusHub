@@ -26,16 +26,23 @@ issuance and verification, refresh-token rotation, and logout revocation.
 - Reject correctly signed JWTs that are no longer current for their session.
 - Atomically rotate the current Redis JWT ID during refresh.
 - Keep different login sessions for the same account independent.
-- Revoke the persisted session and active refresh token during logout.
-- Authenticate `/api/auth/me` and `/api/auth/logout` with a Bearer token.
+- Revoke the persisted session, its active refresh token, and its online Redis
+  session during logout, so the access token stops working immediately.
+- Detect refresh-token reuse and revoke the whole session.
+- Rate-limit failed logins per identifier and per client IP with Redis + Lua
+  (fixed window), fail closed when Redis is unavailable, and run a dummy BCrypt
+  check for unknown identifiers to avoid timing-based account enumeration.
+- Change password for an authenticated account, revoking every active session.
+- Reset a forgotten password with a single-use, expiring email token, a
+  per-address request cooldown, and an enumeration-safe `202` response.
+- Authenticate `/api/auth/me`, `/api/auth/logout`, and
+  `/api/auth/password/change` with a Bearer token.
 
 Usernames deliberately cannot contain `@`, which keeps the email and username
 identifier namespaces unambiguous.
 
 ## Deferred
 
-- Immediate Redis access-token invalidation during logout
-- Account recovery
 - OAuth providers
 - Profile, address, and phone data (owned by the User Module)
 

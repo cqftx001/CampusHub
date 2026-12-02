@@ -15,6 +15,10 @@ The project focuses on production-oriented backend concerns such as
 authentication, session security, transactional boundaries, database
 migrations, module isolation, and testable service design.
 
+## Demo
+
+![CampusHub Demo](./demo.gif)
+
 ---
 
 ## Engineering Highlights
@@ -51,8 +55,8 @@ migrations, module isolation, and testable service design.
                          │
                    shared-kernel
 
-        Future module boundaries:
-        order · messaging · payment · assistant
+        In progress: order (entity + migration only)
+        Future module boundaries: messaging · payment · assistant
 ```
 
 ## 验证现有功能
@@ -67,6 +71,6 @@ Redis 缓存可售商品详情，命中记录保留 45–60 秒，查不到的�
 
 ## 开发路线
 
-1. 分步开发订单模块，从订单状态和数据模型开始，再实现预订、取消和线下成交。
+1. 订单模块：订单实体、状态和建表迁移已完成，商品已支持 `RESERVED` 状态；下一步实现预订、取消和线下成交的接口与并发控制。
 2. 用固定数据集和负载做缓存开关对照，记录延迟、吞吐和数据库查询量。
 3. 提供应用容器、演示数据和健康检查。引入 MQ 时，将订单状态事件和商品失效事件写入同事务 Outbox，由消费者幂等处理。
