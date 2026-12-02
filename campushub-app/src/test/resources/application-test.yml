@@ -17,6 +17,17 @@ spring:
       host: localhost
       port: 6379
 
+  ai:
+    model:
+      embedding: none
+      image: none
+      audio:
+        speech: none
+        transcription: none
+      moderation: none
+    # Tests never call a real model: assistant tests use a scripted fake ChatModel.
+    openai:
+      api-key: test-key
   mail:
     host: smtp.gmail.com
     port: 1025
