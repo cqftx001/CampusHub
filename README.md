@@ -32,6 +32,15 @@ migrations, module isolation, and testable service design.
 - **Marketplace** — filtered and paginated search, seller ownership checks,
   optimistic locking for listing edits and status changes, and OSS image
   validation with cleanup after partial upload failures.
+- **Oversell-proof ordering** — reservation locks the listing row
+  (`SELECT … FOR NO KEY UPDATE`) so concurrent buyers queue instead of racing; a
+  unique `active_listing_id` column guarantees at most one live reservation per
+  listing even if a code path skips the lock. A 20-thread test proves exactly
+  one winner, on H2 and PostgreSQL 16.
+- **Real-time buyer–seller chat** — STOMP over WebSocket, authenticated in the
+  CONNECT frame with the same JWT + Redis session check as REST. Messages are
+  persisted first, pushed after commit, and fanned out across instances with
+  Redis Pub/Sub; clients catch up with cursor pagination after reconnecting.
 - **Redis business cache** — active listing details use Cache-Aside with
   after-commit invalidation and guarded refills.
 - **Automated verification** — JUnit 5 tests and GitHub Actions CI.
@@ -51,8 +60,10 @@ migrations, module isolation, and testable service design.
                          │
                    shared-kernel
 
+     order (→ marketplace.api)   messaging (→ marketplace.api)
+
         Future module boundaries:
-        order · messaging · payment · assistant
+        payment · assistant
 ```
 
 ## 验证现有功能
@@ -67,6 +78,6 @@ Redis 缓存可售商品详情，命中记录保留 45–60 秒，查不到的�
 
 ## 开发路线
 
-1. 分步开发订单模块，从订单状态和数据模型开始，再实现预订、取消和线下成交。
+1. ~~订单模块：预订、取消、线下成交，并发防超卖~~（已完成）；~~买卖双方实时聊天~~（已完成）。
 2. 用固定数据集和负载做缓存开关对照，记录延迟、吞吐和数据库查询量。
 3. 提供应用容器、演示数据和健康检查。引入 MQ 时，将订单状态事件和商品失效事件写入同事务 Outbox，由消费者幂等处理。
