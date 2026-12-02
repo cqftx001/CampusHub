@@ -1,6 +1,6 @@
 spring:
   datasource:
-    url: jdbc:h2:mem:campushub;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1
+    url: jdbc:h2:mem:campushub;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1;LOCK_TIMEOUT=10000
     username: sa
     password:
     driver-class-name: org.h2.Driver
@@ -34,6 +34,9 @@ spring:
 campushub:
   marketplace:
     listing-cache-enabled: false
+  messaging:
+    # 测试环境没有 Redis：聊天事件走进程内投递。Redis 中继另有专门测试。
+    redis-relay: false
   auth:
     jwt:
       issuer: campushub-test
